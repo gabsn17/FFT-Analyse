@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rundheits-Simulator (Offline Edition)</title>
+    <style>
+        /* ==================================================================
+           EIGENES CSS (Ersetzt Tailwind CSS für die Offline-Nutzung)
+           ================================================================== */
+        :root {
+            --bg-body: #f3f4f6;
+            --bg-card: #ffffff;
+            --bg-alt: #f9fafb;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --red: #dc2626;
+            --green: #16a34a;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-body); color: var(--text-main); padding: 1.5rem; line-height: 1.5; }
+        
+        /* Layout */
+        .container { max-width: 1152px; margin: 0 auto; }
+        .grid-3 { display: grid; gap: 1.5rem; grid-template-columns: 1fr; }
+        @media (min-width: 768px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
+        
+        /* Typography */
+        h1 { font-size: 1.875rem; font-weight: 700; color: #1e40af; margin-bottom: 0.5rem; }
+        .subtitle { color: var(--text-muted); margin-bottom: 1.5rem; }
+        h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); }
+        h3 { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.5rem; }
+        
+        /* Karten & Boxen */
+        .card { background-color: var(--bg-card); padding: 1.5rem; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid var(--border-color); display: flex; flex-direction: column; }
+        .result-box { background-color: var(--bg-alt); padding: 1rem; border-radius: 0.375rem; border: 1px solid var(--border-color); margin-top: 1.5rem; box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.03); }
+        .radio-group { display: flex; flex-direction: column; gap: 0.75rem; background-color: #f3f4f6; padding: 0.75rem; border-radius: 0.375rem; margin-bottom: 1rem; }
+        
+        /* Controls */
+        label { font-size: 0.875rem; font-weight: 500; }
+        .radio-label { display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
+        .radio-label input { cursor: pointer; margin-top: 0.25rem; }
+        .slider-container { margin-bottom: 1.25rem; }
+        .slider-container input[type=range] { width: 100%; margin-top: 0.25rem; }
+        .slider-desc { font-size: 0.75rem; color: var(--text-muted); }
+        
+        /* Formulare & Eingaben */
+        .flex-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+        textarea { width: 100%; border: 1px solid var(--border-color); border-radius: 0.25rem; padding: 0.5rem; font-family: inherit; font-size: 0.75rem; resize: vertical; }
+        button { background-color: var(--primary); color: white; border: none; border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 500; cursor: pointer; transition: background 0.2s; }
+        button:hover { background-color: var(--primary-hover); }
+        
+        /* Manuelles Grid */
+        .manual-wrapper { background-color: var(--bg-alt); border: 1px solid var(--border-color); border-radius: 0.375rem; padding: 0.5rem; flex-grow: 1; display: flex; flex-direction: column; }
+        .manual-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; overflow-y: auto; max-height: 180px; padding-right: 0.25rem; }
+        .manual-item { display: flex; align-items: center; gap: 0.25rem; }
+        .manual-item label { font-size: 0.75rem; color: var(--text-muted); width: 35px; text-align: right; }
+        .manual-item input { width: 100%; border: 1px solid var(--border-color); border-radius: 0.25rem; padding: 0.25rem; font-size: 0.75rem; text-align: right; outline: none; }
+        .manual-item input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+        
+        /* Utilities */
+        .hidden { display: none !important; }
+        .flex-grow { flex-grow: 1; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .border-t { border-top: 1px solid var(--border-color); margin-top: 0.5rem; padding-top: 0.5rem; }
+        .text-red { color: var(--red); }
+        .text-green { color: var(--green); }
+        .text-blue { color: var(--primary); }
+        .text-bold { font-weight: bold; }
+        .text-xl { font-size: 1.25rem; }
+        .text-center { text-align: center; margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-muted); }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        /* Canvas */
+        canvas { display: block; margin: 0 auto; max-width: 100%; height: auto; background: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Rundheits-Simulator: DFT-Analyse (36 Punkte)</h1>
+        <p class="subtitle">Offline Edition – Keine Internetverbindung erforderlich. Native Canvas-Berechnung.</p>
+
+        <div class="grid-3">
+            
+            <!-- Steuerungs-Panel -->
+            <div class="card">
+                <h2>Dateneingabe</h2>
+                
+                <!-- Maschinen-Setup / Kalibrierung -->
+                <div style="background-color: var(--bg-alt); padding: 0.75rem; border-radius: 0.375rem; border: 1px solid var(--border-color); margin-bottom: 1rem;">
+                    <h3 style="font-size: 0.875rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.25rem;">1. Maschinen-Setup & Toleranz</h3>
+                    
+                    <div class="flex-row" style="align-items: center; justify-content: space-between;">
+                        <label style="font-size: 0.75rem;">Radius Eichteil [mm]:</label>
+                        <input type="number" id="inputRref" value="89.500" step="0.001" style="width: 80px; text-align: right; padding: 0.2rem; border: 1px solid var(--border-color); border-radius: 0.25rem;" oninput="calculateAndRender()">
+                    </div>
+                    <div class="flex-row" style="align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.75rem;">Ref.-Sensorabstand [mm]:</label>
+                        <div style="display: flex; gap: 0.25rem;">
+                            <input type="number" id="inputDref" value="62.850" step="0.001" style="width: 80px; text-align: right; padding: 0.2rem; border: 1px solid var(--border-color); border-radius: 0.25rem;" oninput="calculateAndRender()">
+                            <button id="btnAutoCalib" title="Berechnet den perfekten Referenzabstand als Mittelwert aus der aktuellen Mess-Tabelle unten." style="padding: 0.2rem 0.4rem;">Auto</button>
+                        </div>
+                    </div>
+
+                    <!-- Neue Toleranz-Eingabe -->
+                    <div style="border-top: 1px dashed var(--border-color); margin: 0.5rem 0; padding-top: 0.5rem;"></div>
+                    
+                    <div class="flex-row" style="align-items: center; justify-content: space-between;">
+                        <label style="font-size: 0.75rem; font-weight: 600;">Nennmaß GN/Hüllkreis [mm]:</label>
+                        <input type="number" id="inputNominal" value="89.500" step="0.001" style="width: 80px; text-align: right; padding: 0.2rem; border: 1px solid var(--border-color); border-radius: 0.25rem;" oninput="calculateAndRender()">
+                    </div>
+                    <div class="flex-row" style="align-items: center; justify-content: space-between; margin-bottom: 0;">
+                        <label style="font-size: 0.75rem;">Toleranz (Min / Max) [mm]:</label>
+                        <div style="display: flex; gap: 0.25rem;">
+                            <input type="number" id="inputTolMin" value="-0.020" step="0.001" style="width: 60px; text-align: right; padding: 0.2rem; border: 1px solid var(--border-color); border-radius: 0.25rem;" oninput="calculateAndRender()" title="Unteres Abmaß">
+                            <input type="number" id="inputTolMax" value="0.020" step="0.001" style="width: 60px; text-align: right; padding: 0.2rem; border: 1px solid var(--border-color); border-radius: 0.25rem;" oninput="calculateAndRender()" title="Oberes Abmaß">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modus Auswahl -->
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="inputMode" value="manual" checked>
+                        <div>
+                            <strong>Manuelle Auswertung</strong>
+                            <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.2; margin-top: 2px;">Analysiert exakt die Sensordaten aus der Tabelle unten.</div>
+                        </div>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="inputMode" value="simulated">
+                        <div>
+                            <strong>Simulation aufschlagen</strong>
+                            <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.2; margin-top: 2px;">Nimmt die Tabelle als Basis und schlägt Fehler durch Regler zusätzlich drauf.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Simulierter Modus (Regler) -->
+                <div id="simulatedControls" class="hidden" style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px dashed var(--border-color);">
+                    <div class="slider-container">
+                        <label>Zusätzliche Exzentrizität (Greifer): <span id="valEcc" class="text-bold text-red">150</span> µm</label>
+                        <input type="range" id="sliderEcc" min="0" max="500" value="150">
+                    </div>
+
+                    <div class="slider-container">
+                        <label>Zusätzliche Triovale Form: <span id="valTri" class="text-bold text-blue">20</span> µm</label>
+                        <input type="range" id="sliderTri" min="0" max="100" value="20">
+                    </div>
+
+                    <div class="slider-container" style="margin-bottom: 0;">
+                        <label>Zusätzliches Sensor-Rauschen: <span id="valNoise" class="text-bold">2</span> µm</label>
+                        <input type="range" id="sliderNoise" min="0" max="20" value="2">
+                    </div>
+                </div>
+
+                <!-- Manueller Modus (Tabelle) - Bleibt jetzt immer sichtbar! -->
+                <div id="manualControls" style="display: flex; flex-direction: column; flex-grow: 1;">
+                    <label style="font-size: 0.75rem; margin-bottom: 4px;">Sensor-Messwerte einfügen [mm]:</label>
+                    <div class="flex-row" style="align-items: stretch;">
+                        <textarea id="pasteArea" class="custom-scrollbar" rows="2" placeholder="62.9&#10;62.8&#10;..." style="flex-grow: 1;"></textarea>
+                        <div style="display: flex; flex-direction: column; gap: 0.25rem; width: 100px;">
+                            <button id="btnParse" style="flex-grow: 1;">Übernehmen</button>
+                            <button id="btnReset" style="flex-grow: 1; background-color: #6b7280;" title="Füllt die Tabelle mit dem Referenz-Sensorabstand auf">Teil Nullen</button>
+                        </div>
+                    </div>
+                    
+                    <div class="manual-wrapper">
+                        <label style="font-size: 0.75rem; margin-bottom: 8px;">Tabelle (Basis-Geometrie) [mm]:</label>
+                        <div id="manualGrid" class="manual-grid custom-scrollbar">
+                            <!-- JS generiert hier die 36 Input-Felder -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ergebnis Box -->
+                <div class="result-box">
+                    <h3>Messergebnis</h3>
+                    <div class="flex-between" style="margin-bottom: 0.3rem;">
+                        <span style="font-size: 0.875rem;">Roher Fehler (Max-Min):</span>
+                        <span id="resRaw" class="text-bold text-red">0.000 mm</span>
+                    </div>
+                    
+                    <div class="flex-between" style="margin-bottom: 0.3rem;">
+                        <span style="font-size: 0.875rem;">Gauß-Näherungskreis (GN):</span>
+                        <span id="resGN" class="text-bold">0.000 mm</span>
+                    </div>
+
+                    <div class="flex-between" style="margin-bottom: 0.3rem; align-items: center;">
+                        <span style="font-size: 0.875rem;">Hüllkreis-Radius (MCC):</span>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <span id="resMCC" class="text-bold">0.000 mm</span>
+                            <span id="badgeMCC" style="font-size: 0.65rem; padding: 0.15rem 0.4rem; border-radius: 0.25rem; font-weight: bold; color: white; background-color: var(--green);">OK</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-between border-t" style="margin-top: 0.5rem; padding-top: 0.5rem;">
+                        <span style="font-size: 0.875rem; font-weight: 600;">Tatsächliche Rundheit (RONt):</span>
+                        <span id="resRONt" class="text-xl text-bold text-green">0.000 mm</span>
+                    </div>
+                    <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 8px;">RONt ist die formbereinigte Differenz. Der Hüllkreis (OK/NOK) wird anhand der eingestellten Toleranzen geprüft.</p>
+                </div>
+            </div>
+
+            <!-- Polardiagramm -->
+            <div class="card">
+                <h2>Polardiagramm (Profil)</h2>
+                <canvas id="polarChart" width="400" height="400"></canvas>
+                <p class="text-center">Visuelle Überhöhung der Fehler zur besseren Darstellung.</p>
+            </div>
+
+            <!-- Frequenzspektrum -->
+            <div class="card">
+                <h2>Frequenzspektrum (FFT/DFT)</h2>
+                <canvas id="spectrumChart" width="400" height="400"></canvas>
+                <p class="text-center">Index 0 (GN Mittelwert) ausgeblendet. Index 1 = Exzentrizität.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==================================================================
+        // PROGRAMM-LOGIK & NATIVE ZEICHEN-ENGINE (Ohne externe Bibliotheken)
+        // ==================================================================
+        const N = 36;
+        let isManualMode = true; // true = Nur Tabelle, false = Tabelle + Regler
+
+        // Die Sensor-Abstandswerte aus Ihrem Screenshot
+        const realData = [
+            62.914, 62.914, 62.923, 62.919, 62.919, 62.914, 62.898, 62.876, 62.852, 62.841,
+            62.822, 62.805, 62.784, 62.782, 62.775, 62.773, 62.767, 62.758, 62.764, 62.778,
+            62.798, 62.798, 62.805, 62.814, 62.818, 62.818, 62.825, 62.840, 62.850, 62.861,
+            62.867, 62.872, 62.885, 62.894, 62.894, 62.899
+        ];
+
+        function initUI() {
+            // 36 Input-Felder generieren
+            const grid = document.getElementById('manualGrid');
+            for(let i = 0; i < N; i++) {
+                let div = document.createElement('div');
+                div.className = "manual-item";
+                div.innerHTML = `
+                    <label>${i*10}°</label>
+                    <input type="number" id="man_pt_${i}" value="${realData[i]}" step="0.001" oninput="calculateAndRender()">
+                `;
+                grid.appendChild(div);
+            }
+            
+            document.getElementById('pasteArea').value = realData.join('\n');
+
+            // Radio Buttons für Moduswechsel
+            document.querySelectorAll('input[name="inputMode"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    isManualMode = (e.target.value === 'manual');
+                    // Die Tabelle bleibt IMMER sichtbar. Nur die Regler werden ein/ausgeblendet.
+                    if(isManualMode) {
+                        document.getElementById('simulatedControls').classList.add('hidden');
+                    } else {
+                        document.getElementById('simulatedControls').classList.remove('hidden');
+                    }
+                    calculateAndRender();
+                });
+            });
+
+            // Excel Paste Parser
+            document.getElementById('btnParse').addEventListener('click', () => {
+                const text = document.getElementById('pasteArea').value;
+                const normalizedText = text.replace(/,/g, '.');
+                const numbers = normalizedText.match(/-?\d+(\.\d+)?/g);
+                
+                if(numbers && numbers.length >= N) {
+                    for(let i = 0; i < N; i++) {
+                        document.getElementById(`man_pt_${i}`).value = parseFloat(numbers[i]);
+                    }
+                    document.getElementById('pasteArea').value = '';
+                    calculateAndRender();
+                } else {
+                    alert(`Nur ${numbers ? numbers.length : 0} Zahlen erkannt. Bitte fügen Sie mindestens 36 Werte ein.`);
+                }
+            });
+
+            // Tabelle nullen (Perfektes Teil laden)
+            document.getElementById('btnReset').addEventListener('click', () => {
+                let D_ref = parseFloat(document.getElementById('inputDref').value) || 62.850;
+                for(let i = 0; i < N; i++) {
+                    document.getElementById(`man_pt_${i}`).value = D_ref.toFixed(3);
+                }
+                calculateAndRender();
+            });
+
+            // Auto-Kalibrierung: Berechnet den Mittelwert aus der aktuellen Tabelle
+            document.getElementById('btnAutoCalib').addEventListener('click', () => {
+                let sum = 0;
+                let count = 0;
+                for(let i = 0; i < N; i++) {
+                    let val = parseFloat(document.getElementById(`man_pt_${i}`).value);
+                    if(!isNaN(val)) {
+                        sum += val;
+                        count++;
+                    }
+                }
+                if(count > 0) {
+                    let avg = sum / count;
+                    document.getElementById('inputDref').value = avg.toFixed(3);
+                    calculateAndRender();
+                }
+            });
+
+            // Slider Events
+            document.getElementById('sliderEcc').addEventListener('input', calculateAndRender);
+            document.getElementById('sliderTri').addEventListener('input', calculateAndRender);
+            document.getElementById('sliderNoise').addEventListener('input', calculateAndRender);
+        }
+
+        // --- NATIVE CANVAS: Polardiagramm ---
+        function drawPolarChart(rawData, filteredData, meanRadius) {
+            const canvas = document.getElementById('polarChart');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            const cx = W / 2;
+            const cy = H / 2;
+            const maxRadiusPx = Math.min(cx, cy) - 25; // Randabstand
+
+            ctx.clearRect(0, 0, W, H);
+
+            // Gitterlinien zeichnen
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            for(let i=1; i<=4; i++) {
+                ctx.arc(cx, cy, maxRadiusPx * (i/4), 0, 2*Math.PI);
+            }
+            ctx.stroke();
+
+            // Achsenkreuz
+            ctx.beginPath();
+            ctx.moveTo(cx - maxRadiusPx, cy); ctx.lineTo(cx + maxRadiusPx, cy);
+            ctx.moveTo(cx, cy - maxRadiusPx); ctx.lineTo(cx, cy + maxRadiusPx);
+            ctx.stroke();
+
+            // Skalierung berechnen (damit der Fehler visuell den Platz füllt)
+            let maxErr = 0;
+            for(let i=0; i<N; i++) {
+                maxErr = Math.max(maxErr, Math.abs(rawData[i] - meanRadius), Math.abs(filteredData[i]));
+            }
+            if(maxErr === 0) maxErr = 1;
+
+            const baseRadPx = maxRadiusPx * 0.5; // Basislinie in der Mitte des Netzes
+            const scalePx = (maxRadiusPx * 0.4) / maxErr; // Auslenkung nutzt 40% des Platzes
+
+            // 1. Rohes Signal zeichnen (Rot, Hinten)
+            ctx.beginPath();
+            for(let i=0; i<=N; i++) {
+                let idx = i % N;
+                let angle = (2 * Math.PI * idx) / N;
+                let rPx = baseRadPx + (rawData[idx] - meanRadius) * scalePx;
+                let x = cx + rPx * Math.cos(angle);
+                let y = cy + rPx * Math.sin(angle);
+                if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.1)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+
+            // 2. Gefiltertes Signal zeichnen (Blau, Vorne)
+            ctx.beginPath();
+            for(let i=0; i<=N; i++) {
+                let idx = i % N;
+                let angle = (2 * Math.PI * idx) / N;
+                let rPx = baseRadPx + (filteredData[idx]) * scalePx;
+                let x = cx + rPx * Math.cos(angle);
+                let y = cy + rPx * Math.sin(angle);
+                if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.2)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(59, 130, 246, 1)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([]);
+            ctx.stroke();
+
+            // Legende
+            ctx.font = "12px sans-serif";
+            ctx.fillStyle = "rgba(239, 68, 68, 0.9)";
+            ctx.fillText("--- Rohes Signal", 10, 20);
+            ctx.fillStyle = "rgba(59, 130, 246, 1)";
+            ctx.fillText("— Gefilterte Form", 10, 36);
+        }
+
+        // --- NATIVE CANVAS: Balkendiagramm (Spektrum) ---
+        function drawSpectrumChart(amplitudes) {
+            const canvas = document.getElementById('spectrumChart');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            const padLeft = 45;
+            const padBottom = 30;
+            const padTop = 20;
+            const chartW = W - padLeft - 10;
+            const chartH = H - padBottom - padTop;
+
+            ctx.clearRect(0, 0, W, H);
+
+            let maxAmp = Math.max(...amplitudes);
+            if(maxAmp === 0) maxAmp = 1;
+
+            // X und Y Achse
+            ctx.strokeStyle = '#9ca3af';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, H - padBottom); ctx.lineTo(W - 10, H - padBottom); // X
+            ctx.moveTo(padLeft, H - padBottom); ctx.lineTo(padLeft, padTop); // Y
+            ctx.stroke();
+
+            // Achsen-Beschriftung
+            ctx.fillStyle = '#6b7280';
+            ctx.font = "10px sans-serif";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText("0", padLeft - 5, H - padBottom);
+            ctx.fillText(maxAmp.toFixed(3), padLeft - 5, padTop);
+            
+            ctx.textAlign = "center";
+            ctx.fillText("Harmonische (Wellen pro Umdrehung)", W/2, H - 5);
+
+            // Balken zeichnen
+            const barW = chartW / 18;
+            for(let i=0; i<18; i++) {
+                let h = (amplitudes[i] / maxAmp) * chartH;
+                ctx.fillStyle = (i === 1) ? 'rgba(239, 68, 68, 0.8)' : 'rgba(16, 185, 129, 0.7)';
+                
+                let x = padLeft + i * barW + barW * 0.1;
+                let y = H - padBottom - h;
+                
+                ctx.fillRect(x, y, barW * 0.8, h);
+                
+                // Label unter dem Balken
+                ctx.fillStyle = '#6b7280';
+                ctx.textAlign = "center";
+                ctx.fillText(i, x + (barW*0.8)/2, H - padBottom + 12);
+            }
+        }
+
+        // --- Hauptberechnung (DFT / iDFT) ---
+        function calculateAndRender() {
+            let rawData = new Array(N); // Tatsächliches Bauteil-Radius-Profil
+            let rawMax = -99999, rawMin = 99999;
+
+            let R_ref = parseFloat(document.getElementById('inputRref').value) || 89.5;
+            let D_ref = parseFloat(document.getElementById('inputDref').value) || 62.850;
+
+            // Regler-Werte laden (auch wenn sie versteckt sind)
+            const ecc_um = parseFloat(document.getElementById('sliderEcc').value);
+            const trioval_um = parseFloat(document.getElementById('sliderTri').value);
+            const noiseAmp_um = parseFloat(document.getElementById('sliderNoise').value);
+
+            document.getElementById('valEcc').innerText = ecc_um;
+            document.getElementById('valTri').innerText = trioval_um;
+            document.getElementById('valNoise').innerText = noiseAmp_um;
+
+            const ecc = ecc_um / 1000.0;
+            const trioval = trioval_um / 1000.0;
+            const noiseAmp = noiseAmp_um / 1000.0;
+            
+            let phaseEcc = Math.PI / 4; 
+            let phaseTri = Math.PI / 6; 
+
+            // 1. DATEN BESCHAFFEN UND KOMBINIEREN
+            for(let n = 0; n < N; n++) {
+                // Die Tabelle (manuelle Felder) ist IMMER die Basis!
+                let baseSensor = parseFloat(document.getElementById(`man_pt_${n}`).value) || 0;
+                let baseRadius = R_ref + (D_ref - baseSensor);
+
+                if(!isManualMode) {
+                    // Simulation: Regler-Fehler auf die Tabellenwerte addieren
+                    let angle = (2 * Math.PI * n) / N;
+                    let noise = (Math.random() * 2 - 1) * noiseAmp;
+                    
+                    let simulatedRadius = baseRadius + ecc * Math.cos(angle - phaseEcc) + trioval * Math.cos(3 * angle - phaseTri) + noise;
+                    rawData[n] = simulatedRadius;
+                } else {
+                    // Manuell: Exakt die Tabellenwerte nutzen (ohne Simulation)
+                    rawData[n] = baseRadius;
+                }
+            }
+
+            for(let n = 0; n < N; n++) {
+                if(rawData[n] > rawMax) rawMax = rawData[n];
+                if(rawData[n] < rawMin) rawMin = rawData[n];
+            }
+            let rawDiff = rawMax - rawMin;
+            document.getElementById('resRaw').innerText = rawDiff.toFixed(3) + ' mm (' + (rawDiff * 1000).toFixed(1) + ' µm)';
+
+            // 2. DFT BERECHNEN
+            let Re = new Array(N).fill(0);
+            let Im = new Array(N).fill(0);
+            
+            for(let k = 0; k < N; k++) {
+                for(let n = 0; n < N; n++) {
+                    let angle = (2 * Math.PI * k * n) / N;
+                    Re[k] += rawData[n] * Math.cos(angle);
+                    Im[k] -= rawData[n] * Math.sin(angle);
+                }
+                Re[k] /= N;
+                Im[k] /= N;
+            }
+
+            let meanRadius = Re[0]; // Das ist der GN (Gauß-Näherungskreis)
+            let amplitudes = new Array(18).fill(0);
+            for(let k = 0; k < 18; k++) {
+                if(k === 0) amplitudes[k] = 0; // DC-Anteil ausblenden
+                else amplitudes[k] = 2 * Math.sqrt(Re[k]*Re[k] + Im[k]*Im[k]);
+            }
+            drawSpectrumChart(amplitudes);
+
+            // 3. EXZENTRIZITÄT LÖSCHEN (Nur 1. Harmonische wird genullt)
+            Re[1] = 0; Im[1] = 0;
+            Re[N-1] = 0; Im[N-1] = 0; 
+            Re[0] = 0; Im[0] = 0; // DC aus dem Spektrum nehmen für die iDFT
+
+            // 4. iDFT BERECHNEN
+            let filteredData = new Array(N).fill(0);
+            let maxVal = -99999, minVal = 99999; // Abweichungen zum GN
+            for(let n = 0; n < N; n++) {
+                for(let k = 0; k < N; k++) {
+                    let angle = (2 * Math.PI * k * n) / N;
+                    filteredData[n] += Re[k] * Math.cos(angle) - Im[k] * Math.sin(angle);
+                }
+                if(filteredData[n] > maxVal) maxVal = filteredData[n];
+                if(filteredData[n] < minVal) minVal = filteredData[n];
+            }
+
+            // 5. ERGEBNISSE FÜR GN, HÜLLKREIS & TOLERANZ
+            let ront = maxVal - minVal;
+            document.getElementById('resRONt').innerText = ront.toFixed(3) + ' mm (' + (ront * 1000).toFixed(1) + ' µm)';
+
+            // GN und Hüllkreis berechnen
+            let gnRadius = meanRadius;
+            // Der Hüllkreis ist der mittlere Radius PLUS der höchste Formberg nach außen
+            let mccRadius = meanRadius + maxVal; 
+
+            document.getElementById('resGN').innerText = gnRadius.toFixed(3) + ' mm';
+            document.getElementById('resMCC').innerText = mccRadius.toFixed(3) + ' mm';
+
+            // Toleranz-Auswertung
+            let nom = parseFloat(document.getElementById('inputNominal').value) || 89.5;
+            let tolMin = parseFloat(document.getElementById('inputTolMin').value) || -0.02;
+            let tolMax = parseFloat(document.getElementById('inputTolMax').value) || 0.02;
+
+            let badge = document.getElementById('badgeMCC');
+            let diff = mccRadius - nom;
+            
+            // Logik: Ist die Abweichung vom Nennmaß innerhalb der Toleranz?
+            if (diff >= tolMin && diff <= tolMax) {
+                badge.innerText = "OK";
+                badge.style.backgroundColor = "var(--green)";
+            } else {
+                badge.innerText = "NOK";
+                badge.style.backgroundColor = "var(--red)";
+            }
+
+            // 6. POLARDIAGRAMM ZEICHNEN
+            drawPolarChart(rawData, filteredData, meanRadius);
+        }
+
+        // Start
+        window.onload = () => {
+            initUI();
+            calculateAndRender();
+        };
+    </script>
+</body>
+</html>
